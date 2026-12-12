@@ -16,7 +16,6 @@ const MESES_C = ["ENE", "FEB", "MAR", "ABR", "MAY", "JUN", "JUL", "AGO", "SEP", 
 const TIPOS = ["Pasta y arroz", "Legumbres", "Carnes y pescados", "Verduras y cremas", "Ensaladas", "Huevos", "Otros"];
 const CATS = ["Casa", "Suministros", "Conexión", "Seguros", "Suscripciones", "Impuestos", "Otros"];
 const FRECS = { mensual: ["Mensual", 1], bimestral: ["Bimestral", 2], trimestral: ["Trimestral", 3], semestral: ["Semestral", 6], anual: ["Anual", 12] };
-const COMPRA_URL = "../la-compra/";
 
 /* ---------- fechas (hora local del móvil) ---------- */
 const pad = n => String(n).padStart(2, "0");
@@ -30,6 +29,7 @@ const hace = n => n == null ? "Nunca" : n <= 0 ? "Hoy" : n === 1 ? "Ayer" : `Hac
 
 /* ---------- estado ---------- */
 const S = { me: null, casa: null, members: [], recetas: [], menu: [], propuestas: [], recibos: [], pagos: [], compra: [] };
+window.S_MAIN = S;
 const UI = { tab: "inicio", semana: "esta", comTab: "agenda", recMom: "comida", recQ: "", year: null, month: null, luzDia: "hoy" };
 
 const ICON = {
@@ -112,7 +112,6 @@ const Remote = {
       this.q(sb.from("casa_pagos").select("*").order("fecha"))
     ]);
     Object.assign(S, { members, recetas, menu, propuestas, recibos, pagos });
-    try { S.compra = await this.q(sb.from("items").select("name,created_at").order("created_at")); } catch (e) { S.compra = []; }
   },
   async ins(t, row) { const [r] = await this.q(sb.from(t).insert(row).select()); return r; },
   async insMany(t, rows) { return this.q(sb.from(t).insert(rows).select()); },
@@ -141,7 +140,7 @@ const Remote = {
   subscribe() {
     let t; const reload = () => { clearTimeout(t); t = setTimeout(async () => { if (drag || sheetCur) return reload(); try { await this.load(); render(true); } catch (e) {} }, 300); };
     const ch = sb.channel("mi-casa");
-    [...TABLES, "items"].forEach(tb => ch.on("postgres_changes", { event: "*", schema: "public", table: tb }, reload));
+    TABLES.forEach(tb => ch.on("postgres_changes", { event: "*", schema: "public", table: tb }, reload));
     ch.subscribe();
     document.addEventListener("visibilitychange", () => { if (!document.hidden) { reload(); maybePropose(); } });
   }
@@ -152,7 +151,7 @@ const Local = {
   db: null,
   save() { localStorage.setItem(this.key, JSON.stringify(this.db)); },
   async init() {
-    this.db = JSON.parse(localStorage.getItem(this.key) || "null") || { me: null, ajustes: false, casa_recetas: [], casa_menu: [], casa_propuestas: [], casa_recibos: [], casa_pagos: [], compra: ["Leche", "Huevos", "Tomate triturado", "Pan", "Tortillas de trigo"] };
+    this.db = JSON.parse(localStorage.getItem(this.key) || "null") || { me: null, ajustes: false, casa_recetas: [], casa_menu: [], casa_propuestas: [], casa_recibos: [], casa_pagos: [] };
     uid = "local"; S.casa = "DEMO";
     if (this.db.me) S.me = this.db.me;
     return !!S.me;
@@ -161,7 +160,6 @@ const Local = {
   async load() {
     TABLES.forEach(t => S[KEY_OF[t]] = this.db[t].map(r => ({ ...r })));
     S.members = S.me ? [{ ...S.me, user_id: uid }] : [];
-    S.compra = this.db.compra.map(n => ({ name: n }));
   },
   async ins(t, row) { const r = { id: uuid(), list_id: S.casa, created_at: new Date().toISOString(), ...row }; this.db[t].push(r); this.save(); return { ...r }; },
   async insMany(t, rows) { const out = []; for (const r of rows) out.push(await this.ins(t, r)); return out; },
@@ -526,9 +524,8 @@ function goTab(t) {
   UI.tab = t; $("#scroller").scrollTop = 0; render();
 }
 function renderTabbar() {
-  const it = [["inicio", "Inicio", ICON.home], ["comidas", "Comidas", ICON.cal], ["recetas", "Recetas", ICON.book], ["recibos", "Recibos", ICON.bill]];
-  $("#tabbar").innerHTML = it.map(([k, l, i]) => `<button data-tab="${k}" class="${UI.tab === k ? "on" : ""}" ${UI.tab === k ? 'aria-current="page"' : ""}>${i}${l}</button>`).join("") +
-    `<a href="${COMPRA_URL}">${ICON.bag}La compra</a>`;
+  const it = [["inicio", "Inicio", ICON.home], ["comidas", "Comidas", ICON.cal], ["recetas", "Recetas", ICON.book], ["recibos", "Recibos", ICON.bill], ["compra", "La compra", ICON.bag]];
+  $("#tabbar").innerHTML = it.map(([k, l, i]) => `<button data-tab="${k}" class="${UI.tab === k ? "on" : ""}" ${UI.tab === k ? 'aria-current="page"' : ""}>${i}${l}</button>`).join("");
   $$("#tabbar [data-tab]").forEach(b => b.onclick = () => goTab(b.dataset.tab));
 }
 function render(keep) {
@@ -537,7 +534,7 @@ function render(keep) {
   const v = $("#view");
   const sc = $("#scroller"), st = sc.scrollTop;
   v.className = keep ? "" : "fade";
-  ({ inicio: vInicio, comidas: vComidas, recetas: vRecetas, recibos: vRecibos })[UI.tab](v);
+  ({ inicio: vInicio, comidas: vComidas, recetas: vRecetas, recibos: vRecibos, compra: Compra.vista })[UI.tab](v);
   if (keep) sc.scrollTop = st;
   if (stack.length && keep) rebuildTop();
 }
@@ -549,9 +546,10 @@ function vInicio(v) {
   const t = today(), f = ymd(t);
   const avisos = [];
   if (propuestaPendiente()) avisos.push(`<button class="aviso" data-go="prop"><span class="dot"></span><span class="tx"><b>Menú de la próxima semana listo</b><br><span>Revísalo y cámbialo a tu gusto</span></span><span class="go">Ver →</span></button>`);
-  if (S.compra.length) {
-    const n = S.compra.length, pri = S.compra.slice(0, 3).map(i => cap(i.name)).join(", ");
-    avisos.push(`<a class="aviso" href="${COMPRA_URL}"><span class="dot"></span><span class="tx"><b>${n} ${n === 1 ? "producto pendiente" : "productos pendientes"} en la compra</b><br><span>${esc(pri)}${n > 3 ? "…" : ""}</span></span><span class="go">Abrir →</span></a>`);
+  const compra = Compra.pendientes();
+  if (compra.length) {
+    const n = compra.length, pri = compra.slice(0, 3).map(i => cap(i.name)).join(", ");
+    avisos.push(`<button class="aviso" data-go="compra"><span class="dot"></span><span class="tx"><b>${n} ${n === 1 ? "producto pendiente" : "productos pendientes"} en la compra</b><br><span>${esc(pri)}${n > 3 ? "…" : ""}</span></span><span class="go">Abrir →</span></button>`);
   }
   for (const x of recibosAviso()) {
     const d = daysBetween(t, x.fecha);
@@ -576,7 +574,7 @@ function vInicio(v) {
         <button class="tile" data-go="comidas">${ICON.cal}Comidas</button>
         <button class="tile" data-go="recetas">${ICON.book}Recetas</button>
         <button class="tile" data-go="recibos">${ICON.bill}Recibos</button>
-        <a class="tile" href="${COMPRA_URL}">${ICON.bag}La compra</a>
+        <button class="tile" data-go="compra">${ICON.bag}La compra</button>
       </div>
     </div>`;
   $$("[data-go]", v).forEach(b => b.onclick = () => {
@@ -732,7 +730,7 @@ function dragable(el) {
 }
 function startDrag(el, x, y, pid) {
   if (navigator.vibrate) navigator.vibrate(12);
-  const g = document.createElement("div"); g.className = "ghost";
+  const g = document.createElement("div"); g.className = "drag-ghost";
   g.textContent = $(".nm", el).textContent; document.body.appendChild(g);
   el.classList.add("lifted");
   drag = { on: true, el, g, over: null, x, y, raf: 0 };
@@ -994,11 +992,12 @@ function abrirAjustes() {
       <div class="f"><span>Tu color</span><div class="colors">${COLORS.map(c => `<button data-c="${c}" class="${c === color ? "on" : ""}" style="background:${c}" aria-label="Color"></button>`).join("")}</div></div>
       ${REMOTE ? `<div class="f"><span>Código de casa (el mismo que en La compra)</span><span class="code">${esc(S.casa)}</span></div>` : `<div class="f"><span>Modo demostración: los datos solo se guardan en este móvil.</span></div>`}
       <div class="f"><span>En casa: ${esc(S.members.map(m => m.name).join(", "))}</span></div>
+      <label class="f">Código postal de la compra (zona de precios)<input id="cp" inputmode="numeric" maxlength="5" value="${esc(Compra.postal() || "")}"></label>
       <div class="btns"><button class="btn ghost" id="geo">Actualizar mi ubicación</button></div>
       <div class="btns"><button class="btn" id="ok">Guardar</button></div>`;
     $$("[data-c]", b).forEach(x => x.onclick = () => { color = x.dataset.c; $$("[data-c]", b).forEach(y => y.classList.toggle("on", y === x)); });
     $("#geo", b).onclick = () => { localStorage.removeItem("micasa-sitio"); pedirUbicacion(true); toast("Buscando ubicación…"); };
-    $("#ok", b).onclick = () => guard(async () => { const n = $("#n", b).value.trim(); if (!n) return; await DB.setMe(n, color); closeSheet(); render(true); });
+    $("#ok", b).onclick = () => guard(async () => { const n = $("#n", b).value.trim(); if (!n) return; await DB.setMe(n, color); const mm = S.members.find(m => m.user_id === uid); if (mm) { mm.name = n; mm.color = color; } await Compra.setPostal($("#cp", b).value.trim()); closeSheet(); render(true); toast("Guardado"); });
   });
 }
 
@@ -1033,7 +1032,9 @@ async function arrancar() {
   await DB.load();
   await seedIfNeeded();
   render();
+  try { await Compra.cargar(); render(true); } catch (e) { console.warn(e); }
   DB.subscribe();
+  Compra.subscribe();
   initTiempo();
   maybePropose();
   setInterval(() => { maybePropose(); if (UI.tab === "inicio" && !stack.length && !sheetCur && !drag) render(true); }, 5 * 60 * 1000);
