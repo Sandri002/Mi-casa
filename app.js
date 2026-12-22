@@ -568,6 +568,7 @@ function vInicio(v) {
         <div><div class="label">Hoy comemos</div><div class="n ${c ? "" : "vacio"}">${esc(c || "Sin decidir")}</div></div>
         <div><div class="label">Hoy cenamos</div><div class="n ${ce ? "" : "vacio"}">${esc(ce || "Sin decidir")}</div></div>
       </button>
+      <section class="card basura" id="basura"></section>
       <section class="card" id="tiempo"></section>
       <section class="card dark" id="luz"></section>
       <div class="tiles">
@@ -583,7 +584,41 @@ function vInicio(v) {
     else if (g === "ajustes") abrirAjustes();
     else goTab(g);
   });
-  renderTiempo(); renderLuz();
+  renderBasura(); renderTiempo(); renderLuz();
+}
+
+/* ---------- Basura (San Esteban): qué sacar cada noche ---------- */
+const CUBO = { O: ["marron", "Orgánico", "Cubo marrón con agujeros"], E: ["blanco", "Envases", "Cubo blanco"], P: ["blanco", "Papel y cartón", "Directo en el cubo blanco"], R: ["blanco", "Restos", "Cubo blanco (viernes)"] };
+const BASURA = [ // lunes … domingo
+  { c: "L", n: "lunes", cubos: "E", t: "Envases", d: "Cubo blanco" },
+  { c: "M", n: "martes", cubos: "O", t: "Orgánico", d: "Cubo marrón con agujeros" },
+  { c: "X", n: "miércoles", cubos: "P", t: "Papel y cartón", d: "Directo en el cubo blanco" },
+  { c: "J", n: "jueves", cubos: "E", t: "Envases", d: "Cubo blanco" },
+  { c: "V", n: "viernes", cubos: "OR", t: "Orgánico y restos", d: "Orgánico al marrón · restos al cubo blanco" },
+  { c: "S", n: "sábado", cubos: "", t: "Nada que sacar", d: "Los sábados no hay recogida" },
+  { c: "D", n: "domingo", cubos: "O", t: "Orgánico", d: "Cubo marrón con agujeros" }
+];
+function cuboSvg(l, w) {
+  const m = CUBO[l][0] === "marron", h = Math.round(w * 36 / 32);
+  const st = m ? "#5E3B22" : "#8C857A", body = m ? "#8A5A3B" : "#FFFFFF", lid = m ? "#7A4E31" : "#FFFFFF", tx = m ? "#F4EFE7" : "#1E3A2B";
+  const holes = m ? `<circle cx="11" cy="14.5" r="1.2" fill="#F4EFE7"/><circle cx="16" cy="14.5" r="1.2" fill="#F4EFE7"/><circle cx="21" cy="14.5" r="1.2" fill="#F4EFE7"/>` : "";
+  return `<svg width="${w}" height="${h}" viewBox="0 0 32 36" aria-hidden="true"><path d="M12 5V3h8v2" fill="none" stroke="${st}" stroke-width="1.7"/><rect x="3.5" y="5" width="25" height="4.5" rx="1.6" fill="${lid}" stroke="${st}" stroke-width="1.3"/><path d="M6 10.5h20l-1.9 21.6a2 2 0 0 1-2 1.9H9.9a2 2 0 0 1-2-1.9z" fill="${body}" stroke="${st}" stroke-width="1.3"/>${holes}<text x="16" y="${m ? 28.8 : 26.8}" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" font-weight="700" fill="${tx}">${l}</text></svg>`;
+}
+const NADA_SVG = w => `<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="#A39B8D" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/></svg>`;
+const cubosHtml = (cubos, w) => cubos ? [...cubos].map(l => cuboSvg(l, cubos.length > 1 && w < 20 ? 14 : w)).join("") : NADA_SVG(w < 20 ? 16 : 28);
+function renderBasura() {
+  const el = $("#basura"); if (!el) return;
+  const hoy = (today().getDay() + 6) % 7;
+  if (UI.basuraSel == null || UI.basuraDia !== ymd(today())) { UI.basuraSel = hoy; UI.basuraDia = ymd(today()); }
+  const s = BASURA[UI.basuraSel];
+  el.innerHTML = `<div class="bz-top"><div class="label">Basura · ${UI.basuraSel === hoy ? "esta noche" : "el " + s.n}</div><button class="bz-ver" id="bzVer">Ver cubos →</button></div>
+    <div class="bz-main"><div class="bz-ico">${cubosHtml(s.cubos, 28)}</div><div class="bz-tx"><b>${s.t}</b><span>${s.d}</span></div></div>
+    <div class="bz-sem">${BASURA.map((d, i) => `<button class="${i === hoy ? "hoy-d" : i === UI.basuraSel ? "sel" : ""}" data-i="${i}" aria-label="${d.n}: ${d.t}"><span>${d.c}</span><i>${cubosHtml(d.cubos, 18)}</i></button>`).join("")}</div>`;
+  $$(".bz-sem button", el).forEach(b => b.onclick = () => { UI.basuraSel = +b.dataset.i; renderBasura(); });
+  $("#bzVer", el).onclick = () => openSheet("Los cubos", body => {
+    body.innerHTML = `<div class="bz-ley">${["O", "E", "P", "R"].map(l => `<div>${cuboSvg(l, 34)}<div><b>${CUBO[l][1]}</b><span>${CUBO[l][2]}</span></div></div>`).join("")}</div>
+      <div class="bz-cal">${BASURA.map((d, i) => `<div class="${i === hoy ? "on" : ""}"><span>${cap(d.n)}</span><b>${d.t}</b></div>`).join("")}</div>`;
+  });
 }
 const cap = s => { s = String(s || ""); return s.charAt(0).toUpperCase() + s.slice(1); };
 function renderTiempo() {

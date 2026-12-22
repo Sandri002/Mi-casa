@@ -266,3 +266,31 @@ select.year{-webkit-appearance:none;appearance:none;padding-right:14px;backgroun
 .c-delta.up{color:#A2483B}.c-delta.down{color:var(--merc)}
 #toast.act{pointer-events:auto;cursor:pointer}
 #toast u{margin-left:10px;color:#F1D3A0;text-decoration:none;font-weight:600}
+
+/* ---------- Basura ---------- */
+.card.basura{padding:12px 14px}
+.bz-top{display:flex;justify-content:space-between;align-items:center}
+.bz-ver{font-size:12px;font-weight:600;color:var(--green);padding:6px 0 6px 8px}
+.bz-main{display:flex;align-items:center;gap:12px;margin-top:4px}
+.bz-ico{display:flex;gap:3px;align-items:flex-end;min-width:34px;height:34px}
+.bz-tx{flex:1;min-width:0}
+.bz-tx b{display:block;font-family:var(--serif);font-weight:500;font-size:18px;color:var(--green);line-height:1.15}
+.bz-tx span{display:block;font-size:12px;color:var(--muted);margin-top:2px;line-height:1.3}
+.bz-sem{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:10px}
+.bz-sem button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0 5px;border-radius:12px;background:var(--bg);border:1.5px solid transparent;transition:transform .25s cubic-bezier(.2,.8,.2,1),background .2s,border-color .2s}
+.bz-sem button span{font-size:11px;font-weight:600;color:var(--muted)}
+.bz-sem button i{display:flex;gap:1px;align-items:flex-end;justify-content:center;height:21px}
+.bz-sem button.hoy-d{background:#fff;border-color:var(--green);box-shadow:0 6px 14px rgba(30,58,43,.16);transform:translateY(-1px)}
+.bz-sem button.hoy-d span{color:var(--green);font-weight:700}
+.bz-sem button.sel{background:#fff;border-color:var(--gold)}
+.bz-ley{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.bz-ley>div{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;display:flex;gap:10px;align-items:center}
+.bz-ley svg{flex-shrink:0}
+.bz-ley b{display:block;font-size:14px;font-weight:600}
+.bz-ley span{display:block;font-size:11.5px;color:var(--muted);line-height:1.3;margin-top:2px}
+.bz-cal{margin-top:16px;border-radius:16px;background:var(--card);border:1px solid var(--line);overflow:hidden}
+.bz-cal>div{display:flex;justify-content:space-between;padding:11px 14px;font-size:13.5px}
+.bz-cal>div+div{border-top:1px solid var(--line)}
+.bz-cal span{color:var(--muted)}
+.bz-cal b{font-weight:600}
+.bz-cal .on{background:#F6E9D3}
