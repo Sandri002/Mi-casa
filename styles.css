@@ -101,15 +101,17 @@ h1.big{font-family:var(--serif);font-weight:500;font-size:34px;line-height:1.1;c
 .aviso .go{font-size:12.5px;font-weight:600;color:var(--green);white-space:nowrap}
 .aviso.menu{background:#E3ECE2}.aviso.menu .ai{color:var(--green)}
 .aviso.recibo{background:#F5E1D8}.aviso.recibo .ai{color:var(--red)}
+.aviso.basura{background:#F1E4D6}.aviso.basura .ai{gap:1px;display:flex;align-items:center;justify-content:center}.aviso.basura .ai svg{width:auto;height:auto}
 .aviso.blue{background:#EEF1F4;color:#2E4458}
 
 /* hoy comemos / cenamos */
 .hoy{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));background:var(--card);border-radius:18px;box-shadow:var(--shadow-s);width:100%;text-align:left;overflow:hidden}
-.hoy>div{padding:12px 16px;min-width:0}
-.hoy>div:first-child{background:#EEF3EC}
-.hoy>div+div{background:#F3EEF6}
+.hoy>button{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;padding:12px 16px;min-width:0;text-align:left;transition:filter .15s}
+.hoy>button:active{filter:brightness(.96)}
+.hoy>button:first-child{background:#EEF3EC}
+.hoy>button+button{background:#F3EEF6}
 .hoy .label{color:var(--green)}
-.hoy>div+div .label{color:#5B4A72}
+.hoy>button+button .label{color:#5B4A72}
 .hoy .n{font-size:15px;font-weight:600;margin-top:4px;line-height:1.3;color:var(--text)}
 .hoy .n.vacio{font-size:13.5px;font-weight:400;color:var(--muted)}
 

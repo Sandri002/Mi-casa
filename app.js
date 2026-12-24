@@ -601,7 +601,12 @@ function vInicio(v) {
     const cuando = d < 0 ? `venció el día ${x.fecha.getDate()}` : d === 0 ? "se cobra hoy" : d === 1 ? "se cobra mañana" : `se cobra el día ${x.fecha.getDate()}`;
     avisos.push(aviso("recibo", "recibos", ICON.bill, `<b>${esc(x.r.nombre)}</b> ${cuando}${x.r.importe != null ? " · " + eur(x.r.importe) : ""}`, "Ver"));
   }
-  const c = slotNombre(slotOf(f, "comida")), ce = slotNombre(slotOf(f, "cena"));
+  const sc = slotOf(f, "comida"), sce = slotOf(f, "cena");
+  const c = slotNombre(sc), ce = slotNombre(sce);
+  const rec = x => x && !x.fuera && x.receta_id && receta(x.receta_id) ? x.receta_id : "";
+  // Basura: a partir de las 19 h, recordatorio arriba del todo
+  const bz = BASURA[(t.getDay() + 6) % 7];
+  if (new Date().getHours() >= 19 && bz.cubos) avisos.unshift(aviso("basura", "basura", cubosHtml(bz.cubos, bz.cubos.length > 1 ? 15 : 20), `<b>Esta noche saca:</b> ${bz.t.toLowerCase()}`, "Ver"));
   v.innerHTML = `
     <div class="top"><div class="brand">${ICON.logo}Mi casa</div>
       <button class="avatar" style="background:${esc(S.me.color)}" data-go="ajustes" aria-label="Ajustes">${esc((S.me.name || "?")[0].toUpperCase())}</button></div>
@@ -609,10 +614,10 @@ function vInicio(v) {
     <div class="sub">${fechaLarga(t)}</div>
     <div class="stack">
       ${avisos.join("")}
-      <button class="hoy" data-go="comidas">
-        <div><div class="label">Hoy comemos</div><div class="n ${c ? "" : "vacio"}">${esc(c || "Sin decidir")}</div></div>
-        <div><div class="label">Hoy cenamos</div><div class="n ${ce ? "" : "vacio"}">${esc(ce || "Sin decidir")}</div></div>
-      </button>
+      <div class="hoy">
+        <button data-rec="${rec(sc)}"><div class="label">Hoy comemos</div><div class="n ${c ? "" : "vacio"}">${esc(c || "Sin decidir")}</div></button>
+        <button data-rec="${rec(sce)}"><div class="label">Hoy cenamos</div><div class="n ${ce ? "" : "vacio"}">${esc(ce || "Sin decidir")}</div></button>
+      </div>
       <section class="card basura" id="basura"></section>
       <section class="card" id="tiempo"></section>
       <section class="card dark" id="luz"></section>
@@ -621,8 +626,10 @@ function vInicio(v) {
     const g = b.dataset.go;
     if (g === "prop") { UI.semana = "prox"; UI.comTab = "agenda"; goTab("comidas"); }
     else if (g === "ajustes") abrirAjustes();
+    else if (g === "basura") { const e = $("#basura"); if (e) e.scrollIntoView({ behavior: "smooth", block: "center" }); }
     else goTab(g);
   });
+  $$(".hoy [data-rec]", v).forEach(b => b.onclick = () => b.dataset.rec ? fichaReceta(b.dataset.rec) : goTab("comidas"));
   renderBasura(); renderTiempo(); renderLuz();
 }
 
