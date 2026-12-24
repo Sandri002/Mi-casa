@@ -48,6 +48,9 @@ const ICON = {
   pin: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>',
   rise: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#C0843D" stroke-width="1.6" stroke-linecap="round"><path d="M3 18h18M7 18a5 5 0 0 1 10 0M12 4v4M9.5 6.5 12 4l2.5 2.5"/></svg>',
   set: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#7A6A55" stroke-width="1.6" stroke-linecap="round"><path d="M3 18h18M7 18a5 5 0 0 1 10 0M12 8V4M9.5 5.5 12 8l2.5-2.5"/></svg>',
+  moto: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="16.5" r="3"/><circle cx="18.5" cy="16.5" r="3"/><path d="M5.5 16.5 9.5 10h4.5l4.5 6.5M14 10l-1.6-4H15M8 10H6"/></svg>',
+  ropa: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M9 4 4 6.5l1.8 4 2.2-1V20h8V9.5l2.2 1 1.8-4L15 4c-.6 1.5-1.6 2.3-3 2.3S9.6 5.5 9 4z"/></svg>',
+  paseo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="4.5" r="1.8"/><path d="M9.5 21l2.3-6.5 2.7 2.6V21M11.8 14.5 11 9.5l-3 2.3V15M11 9.5l3.4.8 1.6 2.7"/></svg>',
   warn: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2E4458" stroke-width="1.7" stroke-linecap="round"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17v.5"/></svg>'
 };
 const WX_ICON = {
@@ -400,7 +403,7 @@ function pedirUbicacion(forzar) {
 }
 async function cargarTiempo(g, nuevoSitio) {
   try {
-    const u = `https://api.open-meteo.com/v1/forecast?latitude=${g.lat}&longitude=${g.lon}&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,sunrise,sunset,wind_gusts_10m_max&hourly=temperature_2m,weather_code,visibility&timezone=auto&forecast_days=2`;
+    const u = `https://api.open-meteo.com/v1/forecast?latitude=${g.lat}&longitude=${g.lon}&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,sunrise,sunset,wind_gusts_10m_max&hourly=temperature_2m,weather_code,visibility,precipitation_probability,precipitation,relative_humidity_2m,wind_gusts_10m&timezone=auto&forecast_days=2`;
     const r = await fetch(u); if (!r.ok) throw new Error(r.status);
     W.tiempo = await r.json(); W.tiempo._t = Date.now();
     localStorage.setItem("micasa-tiempo", JSON.stringify(W.tiempo));
@@ -416,28 +419,64 @@ async function cargarTiempo(g, nuevoSitio) {
 }
 function initTiempo() {
   const c = JSON.parse(localStorage.getItem("micasa-tiempo") || "null");
-  if (c && c.daily && c.daily.time[0] === ymd(today())) W.tiempo = c;
+  if (c && c.daily && c.daily.time[0] === ymd(today()) && c.hourly && c.hourly.precipitation_probability) W.tiempo = c;
   const g = JSON.parse(localStorage.getItem("micasa-geo") || "null");
   if (g && (!W.tiempo || Date.now() - W.tiempo._t > 45 * 60 * 1000)) cargarTiempo(g);
   pedirUbicacion(false);
 }
-function avisosTiempo(t) {
-  const d = t.daily, out = [];
-  const min0 = d.temperature_2m_min[0], min1 = d.temperature_2m_min[1];
-  if (min1 != null && min1 <= 0) out.push(["Heladas esta noche", `mín. ${Math.round(min1)}°. Cuidado a primera hora.`]);
-  else if (min0 <= 0 && new Date().getHours() < 11) out.push(["Heladas esta mañana", `mín. ${Math.round(min0)}°.`]);
-  const tormenta = d.weather_code[0] >= 95;
-  if (tormenta) out.push(["Tormentas hoy", "Mejor no tender la ropa fuera."]);
-  else if (d.precipitation_sum[0] >= 10 || (d.precipitation_probability_max[0] >= 80 && d.precipitation_sum[0] >= 4)) out.push(["Lluvia fuerte hoy", `${Math.round(d.precipitation_sum[0])} mm previstos.`]);
-  else if (d.precipitation_sum[1] >= 10) out.push(["Mañana lluvia fuerte", "Si tienes que tender, mejor hoy."]);
-  if (d.wind_gusts_10m_max[0] >= 60) out.push(["Viento fuerte", `rachas de ${Math.round(d.wind_gusts_10m_max[0])} km/h. Recoge lo que haya en la terraza.`]);
-  if (d.temperature_2m_max[0] >= 36) out.push(["Calor intenso", `hasta ${Math.round(d.temperature_2m_max[0])}°. Bebe agua y baja persianas.`]);
-  if (d.weather_code[0] >= 71 && d.weather_code[0] <= 77 || d.weather_code[0] === 85 || d.weather_code[0] === 86) out.push(["Nieve prevista", "Atención si vas a coger el coche."]);
-  const h = t.hourly, f = ymd(today());
-  let niebla = false;
-  for (let i = 0; i < h.time.length; i++) if (h.time[i].startsWith(f)) { const hr = +h.time[i].slice(11, 13); if (hr >= 6 && hr <= 11 && ((h.weather_code[i] === 45 || h.weather_code[i] === 48) || (h.visibility && h.visibility[i] != null && h.visibility[i] < 1000))) niebla = true; }
-  if (niebla && !out.length) out.push(["Niebla por la mañana", "Visibilidad reducida en la carretera."]);
-  return out;
+/* Consejos prácticos: carretera (moto), tender la ropa y salir a pasear */
+function consejosTiempo(t) {
+  const now = new Date(), manana = now.getHours() >= 20;
+  const f = ymd(manana ? addDays(today(), 1) : today());
+  const desde = manana ? 6 : Math.max(now.getHours(), 6);
+  const h = t.hourly, H = [];
+  for (let i = 0; i < h.time.length; i++) {
+    if (!h.time[i].startsWith(f)) continue;
+    const hr = +h.time[i].slice(11, 13); if (hr < desde) continue;
+    H.push({ hr, code: h.weather_code[i], vis: h.visibility?.[i], prob: h.precipitation_probability?.[i] ?? 0, prec: h.precipitation?.[i] ?? 0, temp: h.temperature_2m[i], hum: h.relative_humidity_2m?.[i] ?? 60, gust: h.wind_gusts_10m?.[i] ?? 0 });
+  }
+  const nieve = x => (x.code >= 71 && x.code <= 77) || x.code === 85 || x.code === 86;
+  const lluvia = x => x.prec >= 0.3 || x.prob >= 60 || (x.code >= 51 && x.code <= 67) || (x.code >= 80 && x.code <= 82) || x.code >= 95;
+  const niebla = x => x.code === 45 || x.code === 48 || (x.vis != null && x.vis < 1000);
+  const hielo = x => x.temp <= 1 && x.hr <= 10;
+  const viento = x => x.gust >= 50;
+  const per = hr => hr < 12 ? "por la mañana" : hr < 16 ? "a mediodía" : hr < 21 ? "por la tarde" : "por la noche";
+  const cuando = xs => { const p = [...new Set(xs.map(x => per(x.hr)))]; return p.length >= 3 ? "casi todo el día" : p.join(" y "); };
+  const out = [];
+  // carretera
+  const riesgos = [
+    [nieve, w => `Nieve ${w}: deja la moto en casa`],
+    [hielo, () => "Hielo a primera hora: cuidado con la moto"],
+    [niebla, w => `Niebla ${w}: mejor sin moto`],
+    [lluvia, w => `Lluvia ${w}: mejor coche que moto`],
+    [viento, w => `Viento fuerte ${w}: cuidado con la moto`]
+  ].map(([fn, txt]) => { const xs = H.filter(fn); return xs.length ? txt(cuando(xs)) : null; }).filter(Boolean);
+  if (riesgos.length) riesgos.slice(0, 2).forEach((m, i) => out.push({ ic: "moto", tono: i ? "warn" : "bad", t: m }));
+  else if (H.length) out.push({ ic: "moto", tono: "ok", t: "Carretera sin problemas: buen día para la moto" });
+  // tender
+  const T = H.filter(x => x.hr >= 9 && x.hr <= 19);
+  if (T.length >= 3) {
+    let best = null, run = [];
+    for (const x of T) { if (!lluvia(x) && !niebla(x) && x.hum < 85) { run.push(x); if (!best || run.length > best.length) best = run.slice(); } else run = []; }
+    if (best && best.length >= 3) {
+      const fin = best[best.length - 1].hr + 1, luego = H.find(x => x.hr >= fin && lluvia(x));
+      out.push({ ic: "ropa", tono: luego ? "warn" : "ok", t: `Tiende de ${best[0].hr} a ${fin} h` + (luego ? (luego.hr <= fin + 1 ? ", antes de que llueva" : ` · llueve a las ${luego.hr} h`) : "") });
+    } else {
+      const ll = T.filter(lluvia);
+      out.push({ ic: "ropa", tono: "bad", t: ll.length ? `No tiendas fuera: lluvia ${cuando(ll)}` : "Mucha humedad: mejor tender dentro" });
+    }
+  }
+  // pasear
+  const P = H.filter(x => x.hr >= 9 && x.hr <= 21);
+  let bp = null;
+  for (let i = 0; i + 1 < P.length; i++) {
+    const a = P[i], b = P[i + 1]; if (b.hr !== a.hr + 1 || lluvia(a) || lluvia(b)) continue;
+    const tm = (a.temp + b.temp) / 2, sc = -Math.abs(tm - 20) - (a.gust >= 40 ? 4 : 0) - (niebla(a) ? 3 : 0);
+    if (!bp || sc > bp.sc) bp = { hr: a.hr, tm, sc };
+  }
+  if (bp) out.push({ ic: "paseo", tono: "ok", t: `Para pasear: de ${bp.hr} a ${bp.hr + 2} h (${Math.round(bp.tm)}°)` });
+  else if (P.length >= 2) out.push({ ic: "paseo", tono: "warn", t: "Para pasear, mejor otro rato: lluvia " + cuando(P.filter(lluvia)) });
+  return { manana, out };
 }
 
 /* =========================================================
@@ -521,6 +560,7 @@ async function guard(fn) { try { await fn(); } catch (e) { console.error(e); toa
 function goTab(t) {
   if (stack.length) { while (stack.length > 1) { const e = stack.pop(); e.el.remove(); } popPage(); }
   if (UI.tab === t) { $("#scroller").scrollTo({ top: 0, behavior: "smooth" }); return; }
+  if (t === "inicio") compraFrase++;
   UI.tab = t; $("#scroller").scrollTop = 0; render();
 }
 function renderTabbar() {
@@ -542,19 +582,24 @@ function render(keep) {
 /* ---------- INICIO ---------- */
 function saludo() { const h = new Date().getHours(); return h < 6 ? "Buenas noches" : h < 14 ? "Buenos días" : h < 21 ? "Buenas tardes" : "Buenas noches"; }
 function fechaLarga(d) { return `${DIAS[d.getDay()]}, ${d.getDate()} de ${MESES[d.getMonth()]}`; }
+/* Recordatorio de la compra: la frase cambia cada vez que vuelves a Inicio */
+let compraFrase = Math.floor(Math.random() * 5);
+function fraseCompra(n) {
+  const p = n === 1 ? "1 producto" : `${n} productos`;
+  return [`<b>${p}</b> en la lista de la compra`, `<b>Toca hacer la compra:</b> ${p}`, `<b>¿Vas al súper?</b> Hay ${p} apuntados`.replace("1 producto apuntados", "1 producto apuntado"),
+    `<b>${p}</b> ${n === 1 ? "espera" : "esperan"} en la lista`, `<b>No te olvides de la compra:</b> ${p}`][compraFrase % 5];
+}
 function vInicio(v) {
   const t = today(), f = ymd(t);
   const avisos = [];
-  if (propuestaPendiente()) avisos.push(`<button class="aviso" data-go="prop"><span class="dot"></span><span class="tx"><b>Menú de la próxima semana listo</b><br><span>Revísalo y cámbialo a tu gusto</span></span><span class="go">Ver →</span></button>`);
-  const compra = Compra.pendientes();
-  if (compra.length) {
-    const n = compra.length, pri = compra.slice(0, 3).map(i => cap(i.name)).join(", ");
-    avisos.push(`<button class="aviso" data-go="compra"><span class="dot"></span><span class="tx"><b>${n} ${n === 1 ? "producto pendiente" : "productos pendientes"} en la compra</b><br><span>${esc(pri)}${n > 3 ? "…" : ""}</span></span><span class="go">Abrir →</span></button>`);
-  }
+  const aviso = (tipo, go, ic, txt, accion) => `<button class="aviso ${tipo}" data-go="${go}"><span class="ai">${ic}</span><span class="tx">${txt}</span><span class="go">${accion} →</span></button>`;
+  if (propuestaPendiente()) avisos.push(aviso("menu", "prop", ICON.cal, "<b>Menú de la próxima semana listo</b>", "Ver"));
+  const n = Compra.pendientes().length;
+  if (n) avisos.push(aviso("compra", "compra", ICON.bag, fraseCompra(n), "Abrir"));
   for (const x of recibosAviso()) {
     const d = daysBetween(t, x.fecha);
     const cuando = d < 0 ? `venció el día ${x.fecha.getDate()}` : d === 0 ? "se cobra hoy" : d === 1 ? "se cobra mañana" : `se cobra el día ${x.fecha.getDate()}`;
-    avisos.push(`<button class="aviso" data-go="recibos"><span class="dot"></span><span class="tx"><b>${esc(x.r.nombre)} · ${x.r.importe != null ? eur(x.r.importe) : "recibo"}</b><br><span>${cuando}</span></span><span class="go">Ver →</span></button>`);
+    avisos.push(aviso("recibo", "recibos", ICON.bill, `<b>${esc(x.r.nombre)}</b> ${cuando}${x.r.importe != null ? " · " + eur(x.r.importe) : ""}`, "Ver"));
   }
   const c = slotNombre(slotOf(f, "comida")), ce = slotNombre(slotOf(f, "cena"));
   v.innerHTML = `
@@ -571,12 +616,6 @@ function vInicio(v) {
       <section class="card basura" id="basura"></section>
       <section class="card" id="tiempo"></section>
       <section class="card dark" id="luz"></section>
-      <div class="tiles">
-        <button class="tile" data-go="comidas">${ICON.cal}Comidas</button>
-        <button class="tile" data-go="recetas">${ICON.book}Recetas</button>
-        <button class="tile" data-go="recibos">${ICON.bill}Recibos</button>
-        <button class="tile" data-go="compra">${ICON.bag}La compra</button>
-      </div>
     </div>`;
   $$("[data-go]", v).forEach(b => b.onclick = () => {
     const g = b.dataset.go;
@@ -625,23 +664,18 @@ function renderTiempo() {
   const el = $("#tiempo"); if (!el) return;
   const t = W.tiempo;
   if (!t) {
-    el.innerHTML = `<div class="label">El tiempo hoy</div><div class="sub" style="margin-top:10px">${esc(W.geoErr || "Buscando tu ubicación…")}</div>
+    el.innerHTML = `<div class="label">El tiempo</div><div class="wx-msg">${esc(W.geoErr || "Buscando tu ubicación…")}</div>
       ${W.geoErr ? `<div class="btns"><button class="btn light" id="geo">Usar mi ubicación</button></div>` : ""}`;
     const b = $("#geo", el); if (b) b.onclick = () => pedirUbicacion(true);
     return;
   }
-  const d = t.daily, [desc, ic] = wmo(d.weather_code[0]);
-  const f = ymd(today()), hs = [9, 12, 15, 18].map(h => { const i = t.hourly.time.indexOf(`${f}T${pad(h)}:00`); return [h, i >= 0 ? Math.round(t.hourly.temperature_2m[i]) : "–"]; });
+  const { manana, out } = consejosTiempo(t), k = manana ? 1 : 0, d = t.daily;
+  const [desc, ic] = wmo(d.weather_code[k]);
   const hh = s => s ? s.slice(11, 16).replace(/^0/, "") : "–";
-  const extra = [d.precipitation_probability_max[0] != null ? `lluvia ${d.precipitation_probability_max[0]}%` : "", d.wind_gusts_10m_max[0] >= 40 ? "viento" : ""].filter(Boolean).join(" · ");
-  const al = avisosTiempo(t);
-  el.innerHTML = `<div class="label">El tiempo hoy</div>
-    <div class="wx-main">${WX_ICON[ic]}<div class="d"><b>${desc}</b><span>${t.current ? `Ahora ${Math.round(t.current.temperature_2m)}°` : ""}${extra ? " · " + extra : ""}</span></div>
-      <div class="wx-t"><b>${Math.round(d.temperature_2m_max[0])}°</b><span>mín. ${Math.round(d.temperature_2m_min[0])}°</span></div></div>
-    ${al.map(a => `<div class="wx-alert">${ICON.warn}<span><b>${esc(a[0])}</b> · ${esc(a[1])}</span></div>`).join("")}
-    <div class="wx-h">${hs.map(([h, v]) => `<div>${h} h<b>${v}°</b></div>`).join("")}</div>
-    <div class="wx-sun"><span>${ICON.rise}Amanecer <b>${hh(d.sunrise[0])}</b></span><span>${ICON.set}Atardecer <b>${hh(d.sunset[0])}</b></span></div>
-    <div class="wx-place">${ICON.pin}${esc(localStorage.getItem("micasa-sitio") || "Tu ubicación")} · Open-Meteo</div>`;
+  el.innerHTML = `<div class="wx-top"><div class="label">${manana ? "El tiempo mañana" : "El tiempo hoy"}</div><span class="wx-place">${esc(localStorage.getItem("micasa-sitio") || "")}</span></div>
+    <div class="wx-main"><span class="wx-ic">${WX_ICON[ic]}</span><div class="d"><b>${desc}</b><span>${Math.round(d.temperature_2m_max[k])}° máx · ${Math.round(d.temperature_2m_min[k])}° mín${!manana && t.current ? ` · ahora ${Math.round(t.current.temperature_2m)}°` : ""}</span></div></div>
+    ${out.length ? `<ul class="wx-tips">${out.map(c => `<li class="${c.tono}">${ICON[c.ic]}<span>${esc(c.t)}</span></li>`).join("")}</ul>` : ""}
+    <div class="wx-sun">${ICON.rise}${hh(d.sunrise[k])}<span class="sep"></span>${ICON.set}${hh(d.sunset[k])}</div>`;
 }
 function renderLuz() {
   const el = $("#luz"); if (!el) return;
@@ -649,29 +683,30 @@ function renderLuz() {
   const f = UI.luzDia === "hoy" ? hoy : man;
   if (W.luz[f] === undefined) cargarLuz(f);
   const d = W.luz[f];
-  const head = `<div class="luz-top"><div class="label">Precio de la luz · PVPC</div>
+  const head = `<div class="luz-top"><div class="label">Precio de la luz</div>
     <div class="mini-seg"><button data-d="hoy" class="${UI.luzDia === "hoy" ? "on" : ""}">Hoy</button><button data-d="man" class="${UI.luzDia === "man" ? "on" : ""}">Mañana</button></div></div>`;
   let body;
   if (!Array.isArray(d)) {
     const msg = d === undefined ? "Cargando precios…" : d === "nodata" ? (f === man ? "Los precios de mañana se publican sobre las 20:30." : "Aún no hay precios para hoy.") : "No se pudo cargar el precio. Revisa la conexión.";
-    body = `<div class="luz-tip" style="margin-top:14px">${msg}</div>${d === "error" ? `<div class="btns"><button class="btn light" id="luzRe">Reintentar</button></div>` : ""}`;
+    body = `<div class="luz-tip">${msg}</div>${d === "error" ? `<div class="btns"><button class="btn light" id="luzRe">Reintentar</button></div>` : ""}`;
   } else {
-    const vals = d.map((v, i) => [v, i]).filter(x => x[0] != null);
-    const media = vals.reduce((s, x) => s + x[0], 0) / vals.length;
-    const max = Math.max(...vals.map(x => x[0])), min = Math.min(...vals.map(x => x[0]));
-    const nowH = new Date().getHours();
+    const vals = d.filter(v => v != null), ord = vals.slice().sort((a, b) => a - b);
+    const t1 = ord[Math.floor(ord.length / 3)], t2 = ord[Math.floor(ord.length * 2 / 3)];
+    const media = vals.reduce((s, x) => s + x, 0) / vals.length;
+    const nivel = v => v == null ? "" : v < t1 ? "lo" : v >= t2 ? "hi" : "mid";
+    const NOMBRE = { lo: "Barata", mid: "Normal", hi: "Cara" };
+    const nowH = new Date().getHours(), esHoy = f === hoy;
     const bloque = (desde, hasta, peor) => { let b = null; for (let h = desde; h < hasta; h++) { if (d[h] == null || d[h + 1] == null) continue; const v = (d[h] + d[h + 1]) / 2; if (!b || (peor ? v > b[1] : v < b[1])) b = [h, v]; } return b; };
-    const lo = bloque(0, 23, false) || [0, min], hi = bloque(0, 23, true) || [0, max], tip = bloque(8, 23, false) || lo;
-    const f3 = v => v.toFixed(3).replace(".", ",");
-    const nivel = v => v <= media * .85 ? "precio bajo" : v >= media * 1.15 ? "precio alto" : "precio medio";
-    body = `<div class="luz-big"><b>${f3(media)}</b><span>€/kWh de media</span></div>
-      <div class="luz-now">${f === hoy && d[nowH] != null ? `Ahora (${nowH} h): ${f3(d[nowH])} €/kWh · ${nivel(d[nowH])}` : f === man ? "Precios de mañana" : ""}</div>
-      <div class="bars" aria-hidden="true">${d.map((v, i) => `<i class="${v === min ? "lo" : v >= max - (max - min) * .1 ? "hi" : (f === hoy && i === nowH ? "now" : "")}" style="height:${v == null ? 0 : Math.max(4, Math.round(v / max * 100))}%"></i>`).join("")}</div>
-      <div class="axis"><span>0 h</span><span>6 h</span><span>12 h</span><span>18 h</span><span>23 h</span></div>
-      <div class="luz-2"><div><small>Más barata</small><b>${lo[0]}–${lo[0] + 2} h · ${f3(lo[1])}</b></div><div><small>Más cara</small><b>${hi[0]}–${hi[0] + 2} h · ${f3(hi[1])}</b></div></div>
-      <div class="luz-tip">${f === hoy ? "Mejor momento para lavadora o lavavajillas" : "Mañana, lo mejor para electrodomésticos"}: de ${tip[0]} a ${tip[0] + 2} h.</div>`;
+    const lo = bloque(0, 23, false) || [0, ord[0]], hi = bloque(0, 23, true) || [0, ord[ord.length - 1]], tip = bloque(8, 23, false) || lo;
+    const f2 = v => (v * 100).toFixed(1).replace(".", ",");
+    const ref = esHoy && d[nowH] != null ? d[nowH] : media, nv = esHoy && d[nowH] != null ? nivel(d[nowH]) : "";
+    body = `<div class="lz-now"><div><small>${esHoy && d[nowH] != null ? `Ahora · ${nowH}–${nowH + 1} h` : "Media del día"}</small><b>${f2(ref)} <i>cént/kWh</i></b></div>${nv ? `<span class="lz-chip ${nv}">${NOMBRE[nv]}</span>` : ""}</div>
+      <div class="lz-strip" aria-hidden="true">${d.map((v, i) => `<i class="${nivel(v)}${esHoy && i === nowH ? " now" : ""}"></i>`).join("")}</div>
+      <div class="lz-axis"><span>0 h</span><span>6 h</span><span>12 h</span><span>18 h</span><span>24 h</span></div>
+      <div class="lz-2"><div><i class="dot lo"></i><span>Barata</span><b>${lo[0]}–${lo[0] + 2} h</b></div><div><i class="dot hi"></i><span>Cara</span><b>${hi[0]}–${hi[0] + 2} h</b></div></div>
+      <div class="lz-tip">Lavadora o lavavajillas${esHoy ? "" : " mañana"}: <b>de ${tip[0]} a ${tip[0] + 2} h</b></div>`;
   }
-  el.innerHTML = head + body + `<div class="luz-src">Fuente: Red Eléctrica (REE) · península</div>`;
+  el.innerHTML = head + body + `<div class="luz-src">PVPC · Red Eléctrica</div>`;
   $$("[data-d]", el).forEach(b => b.onclick = () => { UI.luzDia = b.dataset.d; renderLuz(); });
   const re = $("#luzRe", el); if (re) re.onclick = () => { delete W.luz[f]; renderLuz(); };
 }
